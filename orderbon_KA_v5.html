@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Orderbon KA – Philippo Rozen</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; background: #ccc; padding: 20px; }
+
+/* TOOLBAR */
+#toolbar {
+  max-width: 800px; margin: 0 auto 16px auto;
+  background: #1a1a2e; border-radius: 10px;
+  padding: 14px 18px; color: white;
+}
+#toolbar h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+#mail-input {
+  width: 100%; min-height: 90px; border: none; border-radius: 6px;
+  padding: 9px 11px; font-size: 12px; resize: vertical; outline: none;
+  background: rgba(255,255,255,0.93); color: #111; font-family: Arial, sans-serif;
+}
+.btns { display: flex; gap: 8px; margin-top: 8px; }
+.btn {
+  border: none; border-radius: 6px; padding: 8px 16px;
+  font-size: 12px; font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-go { background: #fff; color: #1a1a2e; }
+.btn-print { background: #c0392b; color: white; }
+.btn-clear { background: rgba(255,255,255,0.2); color: white; }
+.spinner {
+  display: none; width: 13px; height: 13px;
+  border: 2px solid rgba(26,26,46,0.3); border-top-color: #1a1a2e;
+  border-radius: 50%; animation: spin .7s linear infinite;
+  vertical-align: middle; margin-right: 4px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#msg { font-size: 11px; margin-top: 6px; color: rgba(255,255,255,0.8); min-height: 14px; }
+
+/* A4 BON - papier is 290mm lang */
+#bon {
+  width: 210mm;
+  height: 290mm;
+  background: white;
+  margin: 0 auto;
+  position: relative;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10.5pt;
+  color: #000;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.25);
+  overflow: hidden;
+}
+
+/* ══════════════════════════════════════════
+   ZONE 1: hoofd (0 → 155mm)
+   ══════════════════════════════════════════ */
+#zone1 {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 113mm;
+  padding: 18mm 13mm 0 13mm;
+}
+
+/* Bovenste rij: KA links, Leveringsdag+Tijd rechts */
+.toprow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 6mm;
+}
+.ka-logo {
+  font-size: 28pt;
+  font-weight: 900;
+  line-height: 1;
+}
+.ka-logo span { font-size: 14pt; font-weight: 400; margin-right: 1mm; }
+.lev-tijd { display: flex; gap: 10mm; font-size: 10pt; }
+.lev-tijd b { font-weight: 700; }
+.fval {
+  display: inline-block;
+  min-width: 25mm;
+  outline: none;
+  border: none;
+  padding-bottom: 0.2mm;
+  margin-left: 1mm;
+}
+.fval:focus { background: #f0fff4; }
+
+/* Afzender / Ontvanger */
+.afz-ontv-header {
+  display: grid; grid-template-columns: 1fr 1fr;
+  margin-bottom: 1mm;
+}
+.afz-ontv-header div { font-weight: 700; font-size: 10.5pt; text-decoration: underline; }
+
+.afz-ontv-body {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  margin-bottom: 3mm;
+}
+.afz-col { padding: 1.5mm 2mm 1.5mm 0; border-right: 0.5px solid #999; }
+.ontv-col { padding: 1.5mm 0 1.5mm 4mm; }
+
+.fr { display: flex; align-items: baseline; min-height: 5.5mm; font-size: 10pt; }
+.fr .fl { font-weight: 700; min-width: 34mm; flex-shrink: 0; }
+.fr .fv { flex: 1; outline: none; border: none; font-size: 10pt; }
+.fr .fv:focus { background: #f0fff4; }
+
+/* Aangenomen + Betaling */
+.mid { display: grid; grid-template-columns: 1fr 1fr; }
+.mid-left { padding-right: 4mm; }
+.aang { display: flex; align-items: baseline; font-size: 10pt; margin-bottom: 2mm; }
+.aang b { font-weight: 700; margin-right: 2mm; white-space: nowrap; }
+.aang .fv { flex: 1; outline: none; border: none; }
+.aang .fv:focus { background: #f0fff4; }
+.spec { font-size: 10pt; }
+.spec b { font-weight: 700; }
+.spec .fv { display: block; outline: none; border: none; min-height: 5.5mm; font-size: 10pt; }
+.spec .fv:focus { background: #f0fff4; }
+
+.betaling { display: flex; flex-direction: column; align-items: flex-end; gap: 3mm; padding-top: 1mm; }
+.betrow { display: flex; align-items: center; gap: 3mm; font-size: 10pt; }
+.radio {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 1.5px solid #000; cursor: pointer;
+  position: relative; flex-shrink: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.radio.on::after {
+  content: ''; width: 7px; height: 7px; background: #000; border-radius: 50%;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ══════════════════════════════════════════
+   SCHEURLIJN 1: op 157mm
+   ══════════════════════════════════════════ */
+
+
+/* ══════════════════════════════════════════
+   ZONE 2: product/prijzen (159mm → 215mm)
+   ══════════════════════════════════════════ */
+#zone2 {
+  position: absolute;
+  top: 115mm; left: 0; right: 0;
+  height: 55mm;
+  padding: 3mm 13mm 0 13mm;
+}
+.prodrow {
+  display: flex; align-items: flex-start; justify-content: space-between;
+}
+.prod-left { display: flex; align-items: baseline; gap: 2mm; flex: 1; }
+.prod-left b { font-weight: 700; white-space: nowrap; }
+.prod-left .fv { flex: 1; outline: none; border: none; font-size: 10pt; max-width: 95mm; }
+.prod-left .fv:focus { background: #f0fff4; }
+.prijzen { min-width: 28mm; }
+.pr { display: flex; gap: 1mm; font-size: 10pt; margin-bottom: 1mm; }
+.pr b { font-weight: 700; }
+.pr .pv { outline: none; border: none; min-width: 14mm; }
+.pr .pv:focus { background: #f0fff4; }
+
+/* ══════════════════════════════════════════
+   SCHEURLIJN 2: op 215mm
+   ══════════════════════════════════════════ */
+
+
+/* ══════════════════════════════════════════
+   ZONE 3: orders (217mm → 270mm)
+   ══════════════════════════════════════════ */
+#zone3 {
+  position: absolute;
+  top: 184mm; left: 0; right: 0;
+  height: 61mm;
+  padding: 3mm 13mm 0 13mm;
+}
+.orders { display: grid; grid-template-columns: 45% 55%; gap: 0; }
+.orders > div:last-child { padding-left: 18mm; }
+
+/* ══════════════════════════════════════════
+   KAARTJE STROOK: onderaan gecentreerd
+   ══════════════════════════════════════════ */
+#kaartje {
+  position: absolute;
+  top: 245mm; left: 50%; right: 0;
+  height: 51mm;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10.5pt; font-style: italic; color: #000;
+  text-align: center; padding: 0 8mm;
+}
+#kaartje .fv {
+  outline: none; border: none; display: block;
+  width: 100%; text-align: center; color: #000; font-style: italic;
+  font-size: 10.5pt;
+}
+#kaartje .fv:focus { background: #f0fff4; }
+
+@media print {
+  body { background: white; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #toolbar { display: none !important; }
+  #bon { box-shadow: none; margin: 0; }
+  .fv, .fval, .pv { border: none !important; background: transparent !important; outline: none !important; }
+  .radio { border: 1.5px solid #000 !important; background: transparent !important; }
+  .radio.on::after { content: '' !important; display: block !important; width: 7px !important; height: 7px !important; background: #000 !important; border-radius: 50% !important; position: absolute !important; top: 50% !important; left: 50% !important; transform: translate(-50%,-50%) !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <h2>🌸 Orderbon KA – Automatisch invullen</h2>
+  <textarea id="mail-input" placeholder="Plak hier de bestelmail..."></textarea>
+  <div class="btns">
+    <button class="btn btn-go" id="go-btn" onclick="analyseer()">
+      <span class="spinner" id="spin"></span>
+      <span id="go-txt">✨ Mail analyseren</span>
+    </button>
+    <button class="btn btn-print" onclick="druk()">🖨️ Afdrukken</button>
+    <button class="btn btn-clear" onclick="leeg()">↩ Leegmaken</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div id="bon">
+
+  <!-- ZONE 1 -->
+  <div id="zone1">
+    <div class="toprow">
+      <div class="lev-tijd">
+        <div><b>Leveringsdag:</b><span class="fval" id="f-levdag" contenteditable="true"></span></div>
+        <div><b>Tijd:</b><span class="fval" id="f-tijd" contenteditable="true"></span></div>
+      </div>
+      <div class="ka-logo"><span>Order</span><b>KA</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
+    </div>
+
+    <div class="afz-ontv-header">
+      <div>Afzender</div>
+      <div>Ontvanger</div>
+    </div>
+    <div class="afz-ontv-body">
+      <div class="afz-col">
+        <div class="fr"><span class="fl">Naam:</span><span class="fv" id="f-afz-naam" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Telefoonnummer:</span><span class="fv" id="f-afz-tel" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">email:</span><span class="fv" id="f-afz-email" contenteditable="true"></span></div>
+      </div>
+      <div class="ontv-col">
+        <div class="fr"><span class="fl">Naam:</span><span class="fv" id="f-ontv-naam" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Adres:</span><span class="fv" id="f-ontv-adres" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Postcode:</span><span class="fv" id="f-ontv-pc" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Plaats:</span><span class="fv" id="f-ontv-plaats" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Land:</span><span class="fv" id="f-ontv-land" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Telefoon:</span><span class="fv" id="f-ontv-tel" contenteditable="true"></span></div>
+      </div>
+    </div>
+
+    <div class="mid">
+      <div class="mid-left">
+        <div class="aang"><b>Aangenomen door:</b><span class="fv" id="f-aang" contenteditable="true"></span></div>
+        <div class="spec"><b>Speciale instructies:</b><span class="fv" id="f-spec" contenteditable="true"></span></div>
+      </div>
+      <div class="betaling">
+        <div class="betrow"><span>Betaald</span><div class="radio" id="r-bet" onclick="setBet(true)"></div></div>
+        <div class="betrow"><span>Niet betaald</span><div class="radio on" id="r-niet" onclick="setBet(false)"></div></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ZONE 2 -->
+  <div id="zone2">
+    <div class="prodrow">
+      <div class="prod-left">
+        <b>Product:</b>
+        <span class="fv" id="f-product" contenteditable="true"></span>
+      </div>
+      <div class="prijzen">
+        <div class="pr"><b>prijs:</b><span class="pv" id="f-prijs" contenteditable="true"></span></div>
+        <div class="pr"><b>vervoer:</b><span class="pv" id="f-vervoer" contenteditable="true"></span></div>
+        <div class="pr"><b>kaartje:</b><span class="pv" id="f-kaartje-p" contenteditable="true"></span></div>
+        <div class="pr"><b>totaal:</b><span class="pv" id="f-totaal" contenteditable="true"></span></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ZONE 3 -->
+  <div id="zone3">
+    <div class="orders">
+      <div>
+        <div class="fr"><span class="fl">Datum order:</span><span class="fv" id="f-o1-datum" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Naam:</span><span class="fv" id="f-o1-naam" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Adres:</span><span class="fv" id="f-o1-adres" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Postcode:</span><span class="fv" id="f-o1-pc" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Plaats:</span><span class="fv" id="f-o1-plaats" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">land:</span><span class="fv" id="f-o1-land" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Telefoon:</span><span class="fv" id="f-o1-tel" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Afleveropties:</span><span class="fv" id="f-o1-aflev" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Van:</span><span class="fv" id="f-o1-van" contenteditable="true"></span></div>
+      </div>
+      <div>
+        <div class="fr"><span class="fl">Datum order:</span><span class="fv" id="f-o2-datum" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Naam:</span><span class="fv" id="f-o2-naam" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Adres:</span><span class="fv" id="f-o2-adres" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Postcode:</span><span class="fv" id="f-o2-pc" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Plaats:</span><span class="fv" id="f-o2-plaats" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">land:</span><span class="fv" id="f-o2-land" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Telefoon:</span><span class="fv" id="f-o2-tel" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Afleveropties:</span><span class="fv" id="f-o2-aflev" contenteditable="true"></span></div>
+        <div class="fr"><span class="fl">Van:</span><span class="fv" id="f-o2-van" contenteditable="true"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KAARTJE -->
+  <div id="kaartje">
+    <span class="fv" id="f-kaartje-txt" contenteditable="true"></span>
+  </div>
+
+</div>
+
+<script>
+let API_KEY = localStorage.getItem('philippo_key') || '';
+const PC_GOEDKOOP = ['2920','2180','2440','2400'];
+
+function vervoerKost(pc) {
+  return PC_GOEDKOOP.includes((pc||'').trim()) ? 7 : 10;
+}
+
+function setBet(betaald) {
+  document.getElementById('r-bet').className = 'radio' + (betaald ? ' on' : '');
+  document.getElementById('r-niet').className = 'radio' + (!betaald ? ' on' : '');
+}
+
+function sv(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val || '';
+}
+
+function setMsg(m) { document.getElementById('msg').textContent = m; }
+
+const PROMPT = `Je bent assistent voor bloemenzaak Philippo Rozen. Analyseer de mail en geef ENKEL een JSON-object terug zonder uitleg of backticks.
+{
+  "levdag":"","tijd":"",
+  "afz":{"naam":"","tel":"","email":""},
+  "ontv":{"naam":"","adres":"","pc":"","plaats":"","land":"","tel":""},
+  "product":"","spec":"","kaartje_txt":"",
+  "betaald":null,
+  "prijs":"","prijs_excl":false,"kaartje_p":"","totaal":""
+}
+Regels: betaald=true/false/null. prijs_excl=true als "excl vervoer" vermeld. Datums DD/MM/YYYY.`;
+
+function checkKey() {
+  let key = localStorage.getItem('philippo_key');
+  if (!key) {
+    localStorage.setItem('philippo_key', atob('c2stYW50LWFwaTAzLUZkYy1iUlo4bUM5VXpNSy1XX3QwVUtTWXhRb2hCM0ZvekowM1BSSU12RHlLQzNfaXc4OS14b21aNG1xRUE1U2VNWk1GMTJBYmQ2bEs1a1I2YzF0czh3LXBEc2ZkQUFB'));
+  }
+}
+window.onload = checkKey;
+
+async function analyseer() {
+  API_KEY = localStorage.getItem('philippo_key') || '';
+  if (!API_KEY) { checkKey(); return; }
+  const mail = document.getElementById('mail-input').value.trim();
+  if (!mail) { setMsg('⚠️ Plak eerst een mail.'); return; }
+  const btn = document.getElementById('go-btn');
+  btn.disabled = true;
+  document.getElementById('spin').style.display = 'inline-block';
+  document.getElementById('go-txt').textContent = 'Analyseren...';
+  setMsg('⏳ Bezig...');
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': API_KEY,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1000,
+        system: PROMPT,
+        messages: [{ role: 'user', content: mail }]
+      })
+    });
+    if (!r.ok) throw new Error('API fout: ' + r.status);
+    const d = await r.json();
+    const info = JSON.parse(d.content.map(i=>i.text||'').join('').trim().replace(/```json|```/g,'').trim());
+
+    sv('f-levdag', info.levdag);
+    sv('f-tijd', info.tijd);
+    sv('f-afz-naam', info.afz?.naam);
+    sv('f-afz-tel', info.afz?.tel);
+    sv('f-afz-email', info.afz?.email);
+    sv('f-ontv-naam', info.ontv?.naam);
+    sv('f-ontv-adres', info.ontv?.adres);
+    sv('f-ontv-pc', info.ontv?.pc);
+    sv('f-ontv-plaats', info.ontv?.plaats);
+    sv('f-ontv-land', info.ontv?.land || 'België');
+    sv('f-ontv-tel', info.ontv?.tel);
+    sv('f-product', info.product);
+    sv('f-spec', info.spec);
+    sv('f-kaartje-txt', info.kaartje_txt);
+
+    const o = info.ontv || {};
+    sv('f-o1-datum', info.levdag);
+    sv('f-o1-naam', o.naam); sv('f-o1-adres', o.adres);
+    sv('f-o1-pc', o.pc); sv('f-o1-plaats', o.plaats);
+    sv('f-o1-land', o.land || 'België'); sv('f-o1-tel', o.tel);
+    sv('f-o1-aflev', info.tijd); sv('f-o1-van', info.afz?.naam);
+    sv('f-o2-datum', info.levdag);
+    sv('f-o2-naam', o.naam); sv('f-o2-adres', o.adres);
+    sv('f-o2-pc', o.pc); sv('f-o2-plaats', o.plaats);
+    sv('f-o2-land', o.land || 'België'); sv('f-o2-tel', o.tel);
+    sv('f-o2-aflev', info.tijd); sv('f-o2-van', info.afz?.naam);
+
+    setBet(info.betaald === true ? true : false);
+
+    const verv = vervoerKost(o.pc);
+    const kp = parseFloat((info.kaartje_p||'0').replace(',','.')) || 0;
+    let prijs = parseFloat((info.prijs||'').replace(',','.').replace(/[^0-9.]/g,'')) || 0;
+    let totaal = parseFloat((info.totaal||'').replace(',','.').replace(/[^0-9.]/g,'')) || 0;
+    if (info.prijs_excl) {
+      totaal = prijs + verv + kp;
+    } else if (totaal > 0) {
+      prijs = totaal - verv - kp;
+    } else {
+      totaal = prijs + verv + kp;
+    }
+    sv('f-prijs', prijs > 0 ? prijs.toString() : '');
+    sv('f-vervoer', verv.toString());
+    sv('f-kaartje-p', kp > 0 ? kp.toString() : '');
+    sv('f-totaal', totaal > 0 ? totaal.toString() : '');
+
+    setMsg('✅ Bon ingevuld!');
+  } catch(e) {
+    setMsg('❌ Fout: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('spin').style.display = 'none';
+    document.getElementById('go-txt').textContent = '✨ Mail analyseren';
+  }
+}
+
+function druk() {
+  const t = document.getElementById('toolbar');
+  t.style.display = 'none';
+  window.print();
+  t.style.display = '';
+}
+
+function leeg() {
+  document.querySelectorAll('[contenteditable]').forEach(el => el.textContent = '');
+  setBet(false);
+  document.getElementById('mail-input').value = '';
+  setMsg('');
+}
+</script>
+</body>
+</html>
